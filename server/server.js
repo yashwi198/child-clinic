@@ -15,10 +15,11 @@ CREATE TABLE IF NOT EXISTS access_log(n bigserial PRIMARY KEY, at timestamptz NO
 
 class Stop extends Error { constructor(code, text, more) { super(text); this.code = code; this.more = more; } }
 const str = (x, max, min = 1) => { if (typeof x !== 'string' || x.length < min || x.length > max) throw new Stop(400, 'The request is not valid.'); return x; };
-/* Wrong passwords are counted for everyone together, because an address can be changed easily. */
+/* Wrong passwords are counted for everyone together, because an address can be changed easily.
+   Between tooMany() and miss() there must be no "await": otherwise many guesses sent at the same moment would all pass the limit. */
 const wrong = { site: [], pw: [] }, LIMIT = { site: 50, pw: 10 };
 const tooMany = k => { wrong[k] = wrong[k].filter(t => Date.now() - t < 9e5); if (wrong[k].length >= LIMIT[k]) throw new Stop(429, 'Too many wrong passwords. Try again in 15 minutes.'); };
-const miss = async (k, text) => { wrong[k].push(Date.now()); await new Promise(r => setTimeout(r, OPEN ? 10 : 1000)); throw new Stop(403, text); };
+const miss = async (k, text, note) => { wrong[k].push(Date.now()); await note?.(); await new Promise(r => setTimeout(r, OPEN ? 10 : 1000)); throw new Stop(403, text); };
 const log = (q, device, act) => pool.query('INSERT INTO access_log(device,act,ip) VALUES($1,$2,$3)', [device, act, q.ip]);
 async function tx(f) { const c = await pool.connect(); try { await c.query('BEGIN'); const r = await f(c); await c.query('COMMIT'); return r; } catch (e) { await c.query('ROLLBACK').catch(() => { }); throw e; } finally { c.release(); } }
 const LET = 'CDEFGHJKLMNPQRSTUVWXYZAB', letter = n => (n >= LET.length ? letter(Math.floor(n / LET.length) - 1) : '') + LET[n % LET.length];
@@ -44,8 +45,8 @@ const API = {
     await log(q, d.id, 'clinic set up'); return { ...d, vaultNo: 1 };
   },
   async join(q, b) {
-    tooMany('pw'); const c = await clinic(), name = str(b.name, 60), k = str(b.key, 128, 32); if (!c) throw new Stop(404, 'No clinic records are here yet.');
-    if (!same(sha(k), b.recovery ? c.rc_hash : c.pw_hash)) { await log(q, null, `wrong ${b.recovery ? 'recovery code' : 'password'} from "${name}"`); await miss('pw', b.recovery ? 'That recovery code is not correct.' : 'That password is not correct.'); }
+    const c = await clinic(), name = str(b.name, 60), k = str(b.key, 128, 32); if (!c) throw new Stop(404, 'No clinic records are here yet.'); tooMany('pw');
+    if (!same(sha(k), b.recovery ? c.rc_hash : c.pw_hash)) await miss('pw', b.recovery ? 'That recovery code is not correct.' : 'That password is not correct.', () => log(q, null, `wrong ${b.recovery ? 'recovery code' : 'password'} from "${name}"`));
     if ((await pool.query("SELECT count(*)::int n FROM devices WHERE status='waiting'")).rows[0].n >= 5) throw new Stop(429, 'Too many devices are waiting. Approve or refuse them first.');
     const d = await tx(x => addDevice(x, name, b.recovery ? 'approved' : 'waiting')); await log(q, d.id, b.recovery ? 'connected with the recovery code' : 'asked to connect'); return d;
   },
@@ -77,23 +78,28 @@ const API = {
 
 /* ---------- the website ---------- */
 const file = f => fs.readFileSync(path.join(__dirname, f)), app = file('app.html'), gz = zlib.gzipSync(app), sw = file('sw.js'), icon = file('icon.png'), man = JSON.stringify({ name: 'CHILD CLINIC', short_name: 'CHILD CLINIC', start_url: '/', display: 'standalone', background_color: '#eef2f4', theme_color: '#17354a', icons: [{ src: '/icon.png', sizes: '512x512', type: 'image/png' }] });
-const HEAD = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Resource-Policy': 'same-origin', 'Strict-Transport-Security': 'max-age=31536000' };
+const HEAD = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Resource-Policy': 'same-origin', 'Strict-Transport-Security': 'max-age=31536000', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=()', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" };
+/* Only the scripts that are in app.html may run, each named by its fingerprint. Text that gets into the page can never run as a program. */
+const prints = [...app.toString().matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`).join(' ');
+const APPCSP = `default-src 'none'; script-src ${prints}; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://graph.facebook.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
 const pass = () => createHmac('sha256', SITE).update('child-clinic-site-1').digest('hex'), inside = q => same(/(?:^|;\s*)site=([0-9a-f]{64})/.exec(q.headers.cookie || '')?.[1] || '', pass());
 const enter = t => `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CHILD CLINIC</title><style>body{font:16px system-ui;background:#eef2f4;color:#1d2b38}form{max-width:360px;margin:12vh auto;background:#fff;padding:26px;border-radius:12px}h1{font-size:22px;margin:0 0 12px}input,button{font:inherit;width:100%;box-sizing:border-box;padding:10px;margin:8px 0;border:1px solid #b9c5ce;border-radius:7px}button{background:#1b5e86;color:#fff}</style><form method="post" action="/enter"><h1>CHILD CLINIC</h1>${t ? `<p style="color:#a61b1b">${t}</p>` : ''}<label>Website password<input type="password" name="p" required autofocus autocomplete="current-password"></label><button>Continue</button></form></html>`;
 const read = (q, max) => new Promise((ok, no) => { const a = []; let n = 0; q.on('data', d => { n += d.length; if (n > max) { no(new Stop(413, 'The request is too large.')); q.destroy(); } else a.push(d); }); q.on('end', () => ok(Buffer.concat(a).toString())); q.on('error', no); });
 async function handle(q, r) {
   const u = q.url.split('?')[0], send = (code, body, type, more) => { r.writeHead(code, { ...HEAD, 'Content-Type': type, ...more }); r.end(q.method === 'HEAD' ? undefined : body); }, json = (code, o) => send(code, JSON.stringify(o), 'application/json');
-  q.ip = String(q.headers['x-forwarded-for'] || q.socket.remoteAddress || '').split(',')[0].trim().slice(0, 60);
+  /* The first address in x-forwarded-for can be invented by the sender. Render's network sets the other two itself. */
+  q.ip = String(q.headers['cf-connecting-ip'] || String(q.headers['x-forwarded-for'] || '').split(',').pop() || q.socket.remoteAddress || '').trim().slice(0, 60);
   if (u === '/healthz') return send(200, 'ok', 'text/plain');
   if (SITE.length < 12) return send(503, 'The site is closed. Set SITE_PASSWORD (at least 12 characters) in Render, under Environment.', 'text/plain');
-  if (u === '/enter' && q.method === 'POST') { try { tooMany('site'); const p = new URLSearchParams(await read(q, 5000)).get('p') || ''; if (!same(p, SITE)) await miss('site', 'That password is not correct.'); } catch (e) { if (!(e instanceof Stop)) throw e; return send(e.code, enter(e.message), 'text/html; charset=utf-8'); } return send(303, '', 'text/plain', { Location: '/', 'Set-Cookie': `site=${pass()}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${OPEN ? '' : '; Secure'}` }); }
+  if (u === '/enter' && q.method === 'POST') { try { const p = new URLSearchParams(await read(q, 5000)).get('p') || ''; tooMany('site'); if (!same(p, SITE)) await miss('site', 'That password is not correct.'); } catch (e) { if (!(e instanceof Stop)) throw e; return send(e.code, enter(e.message), 'text/html; charset=utf-8'); } return send(303, '', 'text/plain', { Location: '/', 'Set-Cookie': `site=${pass()}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${OPEN ? '' : '; Secure'}` }); }
   if (!inside(q)) return u.startsWith('/api/') ? json(401, { error: 'Open the website again and type its password.', site: true }) : u === '/' ? send(401, enter(''), 'text/html; charset=utf-8') : send(404, 'Not found', 'text/plain');
   if (u.startsWith('/api/')) {
+    /* Only an approved device may send much. Everything else is short. */
     const f = Object.hasOwn(API, u.slice(5)) && API[u.slice(5)]; if (!f || q.method !== 'POST') return json(404, { error: 'Not found' }); if (!pool) return json(503, { error: 'The shared database is not set up yet.', none: true }); if (!/^application\/json/.test(q.headers['content-type'] || '')) return json(415, { error: 'The request is not valid.' });
-    let b; const t = await read(q, MAX * 1.2); try { b = JSON.parse(t || '{}'); if (!b || typeof b !== 'object') throw 0; } catch { throw new Stop(400, 'The request is not valid.'); } return json(200, await f(q, b));
+    const push = u === '/api/push'; if (push) await who(q); let b; const t = await read(q, push ? MAX * 1.2 : 20000); try { b = JSON.parse(t || '{}'); if (!b || typeof b !== 'object') throw 0; } catch { throw new Stop(400, 'The request is not valid.'); } return json(200, await f(q, b));
   }
   if (!['GET', 'HEAD'].includes(q.method)) return send(405, 'Not allowed', 'text/plain');
-  if (u === '/') return send(200, gz, 'text/html; charset=utf-8', { 'Content-Encoding': 'gzip', 'X-App': '1' }); if (u === '/sw.js') return send(200, sw, 'text/javascript'); if (u === '/manifest.json') return send(200, man, 'application/manifest+json'); if (u === '/icon.png') return send(200, icon, 'image/png');
+  if (u === '/') return send(200, gz, 'text/html; charset=utf-8', { 'Content-Encoding': 'gzip', 'X-App': '1', 'Content-Security-Policy': APPCSP }); if (u === '/sw.js') return send(200, sw, 'text/javascript', { 'Content-Security-Policy': "default-src 'none'; connect-src 'self'" }); if (u === '/manifest.json') return send(200, man, 'application/manifest+json'); if (u === '/icon.png') return send(200, icon, 'image/png');
   return send(404, 'Not found', 'text/plain');
 }
 const server = http.createServer((q, r) => handle(q, r).catch(e => { const known = e instanceof Stop; if (!known) console.error('Request failed:', e.code || '', e.message); if (!r.headersSent) { r.writeHead(known ? e.code : 500, { ...HEAD, 'Content-Type': 'application/json' }); r.end(JSON.stringify({ error: known ? e.message : 'The server had a problem. Nothing was lost on this device.', ...(known && e.more) })); } }));
