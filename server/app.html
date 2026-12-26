@@ -739,8 +739,9 @@ const Store = (() => {
     await before?.(); // the file is good: last chance to keep a copy of the present records
     await tx((m, r) => { m.put(f.meta, 'meta'); for (const p of ['o:', 'b:']) m.delete(IDBKeyRange.bound(p, p + '\uffff')); m.delete('sync'); m.delete('seq'); r.clear(); recs.forEach(([n, v]) => r.put(v, n)); });
   }
+  const wipe = () => tx((m, r) => { m.clear(); r.clear(); });
   const local = { get: k => get('meta', k), set: (k, v) => tx(m => m.put(v, k)) }; // folder permission and backup time: not patient data
-  return { begin, has, create, unlock, check, forget, seal, openSeal, setPassword, put, all, countBad, fingerprint, exportText, importText, local, share };
+  return { begin, has, create, unlock, check, forget, seal, openSeal, setPassword, put, all, countBad, fingerprint, exportText, importText, wipe, local, share };
 })();
 
 const DEFAULT_SETTINGS = {
@@ -1278,7 +1279,7 @@ const Sync = (() => {
     const e = $('#syncbar'); if (!e) return; if (!T || away) { e.textContent = ''; return; } const n = S.sync?.waiting || 0;
     e.innerHTML = trouble === 'removed' ? '<span class="tag bad">Device removed</span>' : trouble === 'offline' ? `<span class="tag warn">No connection${n ? `, ${n} to send` : ''}</span>` : trouble ? '<span class="tag bad">Sharing stopped</span>' : n ? `<span class="tag warn">${n} to send</span>` : last ? `<span class="tag ok">Shared ${time()}</span>` : '<span class="tag">Connecting</span>';
   }
-  const noteHtml = () => (S.notes || []).map((n, i) => `<div class="note warn"><span>${esc(n)}</span><button class="sm" data-a="noteok" data-i="${i}">I have seen this</button></div>`).join('') + (trouble === 'removed' ? '<div class="note bad"><span><b>This device was removed from the clinic.</b> It no longer gets or sends records.</span></div>' : trouble === 'site' ? '<div class="note bad"><span>The website password is needed again. Your work is saved here. Reload the page and type it.</span></div>' : trouble && trouble !== 'offline' ? `<div class="note bad"><span>Sharing stopped: ${esc(trouble)} Your work is saved on this device.</span></div>` : '');
+  const noteHtml = () => (S.notes || []).map((n, i) => `<div class="note warn"><span>${esc(n)}</span><button class="sm" data-a="noteok" data-i="${i}">I have seen this</button></div>`).join('') + (trouble === 'removed' ? '<div class="note bad"><span><b>This device was removed from the clinic.</b> It no longer gets or sends records.</span><button class="sm" data-a="emptydev">Empty this device</button></div>' : trouble === 'site' ? '<div class="note bad"><span>The website password is needed again. Your work is saved here. Reload the page and type it.</span></div>' : trouble && trouble !== 'offline' ? `<div class="note bad"><span>Sharing stopped: ${esc(trouble)} Your work is saved on this device.</span></div>` : '');
 
   /* ----- start, first device, next device ----- */
   const keepT = async () => { await Store.local.set('sync', await Store.seal(T)); };
@@ -1321,6 +1322,13 @@ const Sync = (() => {
     joinform: joinView, syncnow: async () => { await run(); render(); }, noteok: e => { S.notes.splice(+e.i, 1); banner(); },
     async devok(e) { const d = list.list.find(x => x.id === e.id); if (!await ask(`Approve "${d.name}"?`, `The device must show the number ${d.code}. It will be able to read and change every record.`, 'The number is the same')) return; try { await api('approve', { id: d.id, code: d.code }, T.token); toast('Approved'); } catch (x) { toast(x.message, true); } await devices(); },
     async devno(e) { const d = list.list.find(x => x.id === e.id); if (!await ask(`Remove "${d.name}"?`, d.status === 'waiting' ? 'It will not get any record.' : 'It will not get or send records any more. Records already on it stay locked with your password. If it was lost, also change your password.', 'Remove', true)) return; try { await api('remove', { id: d.id }, T.token); toast('Removed'); } catch (x) { toast(x.message, true); } await devices(); },
+    /* A removed device can start again: a locked copy is saved first, then every record leaves this browser. */
+    async emptydev() {
+      if (trouble !== 'removed') return; const n = (await Store.share.waiting()).length;
+      if (!await ask('Empty this device?', `${n ? `${n} change${n > 1 ? 's' : ''} made here did not reach the other devices. ` : ''}A locked backup is saved to Downloads first. Then every record is erased from this browser, and you can connect it again or restore a backup.`, 'Empty this device', true)) return;
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-'); download(`child-clinic-before-empty-${stamp}.json`, await Store.exportText(), 'application/json'); await new Promise(r => setTimeout(r, 1500));
+      if (!await ask('Is the backup in your Downloads folder?', 'Look for the file that begins with "child-clinic-before-empty". After this step, that file is the only copy from this device.', 'Yes, empty it now', true)) return; await stop(); await Store.wipe(); location.reload();
+    },
     async pickver(e) { const c = S.clash.find(x => x.id === e.id), v = S.visits.get(c.of.slice(2)); if (e.v === 'mine') { const n = { ...c.mine }; if (!await save([[c.of, n], ['c:' + c.id, null]])) return; S.visits.set(n.id, n); if (!v) S.patients.has(n.pid); } else { const id = `${c.of}:${uid()}`, h = { id, of: c.of, pid: c.pid, at: new Date().toISOString(), act: 'edited', was: c.mine }; if (!await save([['h:' + id, h], ['c:' + c.id, null]])) return; S.hist.push(h); } S.clash = S.clash.filter(x => x !== c); if (V?.id === c.of.slice(2) && !dirty) newVisit(); toast('Saved. The other version is under "Earlier versions".'); keepScroll(); }
   };
   /* A changed password is sent to the server, so that the other devices need it too. */
