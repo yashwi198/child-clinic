@@ -1,25 +1,26 @@
-# CHILD CLINIC on Render. Test set-up: free plans, invented patients only.
+# CHILD CLINIC on Render. PAID set-up, about $13.30 a month. Use only after the doctor approves the payment.
+# It is render.yaml on the branch "clinic". Its server and database are new and empty; the practice website (branch full-version) is separate.
+# SITE_PASSWORD is not listed here. The doctor sets it in Render; until then the server refuses every visitor.
 databases:
-  - name: child-clinic-db
-    plan: free
+  - name: child-clinic-records
+    plan: 0.1c-256mb
+    diskSizeGB: 1 # without this line Render makes 15 GB, which costs more
     region: singapore
     databaseName: clinic
     ipAllowList: [] # only services in this Render account can reach it
 services:
   - type: web
-    name: child-clinic-private
+    name: child-clinic-opd
     runtime: node
-    plan: free
+    plan: 0.5c-512mb
     region: singapore
-    branch: full-version
+    branch: clinic
     rootDir: server
     buildCommand: npm ci --omit=dev
     startCommand: node server.js
     healthCheckPath: /healthz
     envVars:
-      - key: SITE_PASSWORD
-        sync: false # set in the Render dashboard only, never here
       - key: DATABASE_URL
         fromDatabase:
-          name: child-clinic-db
+          name: child-clinic-records
           property: connectionString
