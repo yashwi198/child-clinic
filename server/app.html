@@ -728,6 +728,11 @@ const Store = (() => {
     /* What the server gets to check a password. The password itself, and the key that it opens, never leave the device. */
     proof: async (s, salt, recovery) => { salt ||= b64(rnd(16)); const k = await crypto.subtle.importKey('raw', enc.encode(recovery ? cleanCode(s) : s), 'PBKDF2', false, ['deriveBits']), a = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('opd-login-1:' + salt), iterations: ITER }, k, 256); return { salt, key: b64(a) }; }
   };
+  /* Unsaved visits, encrypted. They stay outside the records, so backups and sharing never contain them. */
+  const draft = {
+    set: async (id, o) => { const v = await seal(o); await tx(m => m.put(v, 'd:' + id)); }, del: id => tx(m => m.delete('d:' + id)),
+    all: async () => { const out = []; for (const [id, v] of await metaList('d:')) try { out.push(await openSeal(v)); } catch { await draft.del(id); } return out; } // one that this key cannot open belongs to replaced records
+  };
   const allRaw = () => new Promise((ok, no) => { const o = [], r = db.transaction('recs').objectStore('recs').openCursor(); r.onsuccess = () => { const c = r.result; if (c) { o.push([c.key, c.value]); c.continue(); } else ok(o); }; r.onerror = () => no(r.error); });
   /* A record that cannot be opened is reported by its key and never stops the others. */
   async function all() {
@@ -754,7 +759,7 @@ const Store = (() => {
   }
   const wipe = () => tx((m, r) => { m.clear(); r.clear(); });
   const local = { get: k => get('meta', k), set: (k, v) => tx(m => m.put(v, k)) }; // folder permission and backup time: not patient data
-  return { begin, has, create, unlock, check, forget, seal, openSeal, setPassword, put, all, countBad, fingerprint, exportText, importText, newRecovery, wipe, local, share };
+  return { begin, has, create, unlock, check, forget, seal, openSeal, setPassword, put, all, countBad, fingerprint, exportText, importText, newRecovery, wipe, local, share, draft };
 })();
 
 const DEFAULT_SETTINGS = {
@@ -860,7 +865,7 @@ const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&
 const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 const dmy = s => s ? String(s).replace(/[^0-9T:.Z-]/g, '').split('-').reverse().join('/') : ''; // goes on the page, so only a date can come out
 const uid = () => Date.now().toString(36) + Array.from(crypto.getRandomValues(new Uint8Array(5)), x => x.toString(36)).join('');
-const S = { settings: null, drugs: [], patients: new Map(), visits: new Map(), log: [], hist: [], wa: null, sent: [], job: null, clash: [] };
+const S = { settings: null, drugs: [], patients: new Map(), visits: new Map(), log: [], hist: [], wa: null, sent: [], job: null, clash: [], drafts: [] };
 let view = 'today', pid = null, tab = 'visit', V = null, dirty = false, chart = { kind: 'w', ref: null, mode: 'centile' }, msg = null, q = '';
 
 function toast(t, bad) { if (away) return; const e = $('#toast'); e.textContent = t; e.className = bad ? 'bad' : ''; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => e.hidden = true, bad ? 7000 : 3000); }
@@ -955,6 +960,9 @@ async function read() {
   S.settings.next = nos.reduce((a, n) => Math.max(a, n + 1), Math.max(Sync.on() ? 1 : S.settings.next, await Store.local.get('nextNo') || 0)); await Store.local.set('nextNo', S.settings.next); // a number is never given twice, also after an older backup is restored
   S.wa = { vaxDays: 3, fuDays: 1, on: false, limit: 250, tpl: {}, ...m.get('wa') }; S.job = m.get('job') || null; S.sent = []; S.clash = [...m].filter(([k]) => k.startsWith('c:')).map(([, v]) => v);
   S.patients = new Map(); S.visits = new Map(); for (const [k, v] of m) { if (k.startsWith('m:')) S.sent.push(v.st === 'sending' ? { ...v, st: 'unknown' } : v); if (k.startsWith('p:')) S.patients.set(v.id, v); if (k.startsWith('v:')) S.visits.set(v.id, v); }
+  const bare = v => { const { old, printed, ...x } = v || {}; return JSON.stringify(x); }; S.drafts = [];
+  for (const d of (await Store.draft.all()).sort((a, b) => b.at - a.at)) { // a copy of a visit that was saved after all, or of an erased child, is no longer needed
+    if (bare(d.v) === bare(S.visits.get(d.v.id)) || !S.patients.has(d.v.pid) && !bad.length && !S.hist.some(h => h.pid === d.v.pid)) await Store.draft.del(d.v.id); else S.drafts.push(d); }
   return m;
 }
 async function load() {
@@ -966,14 +974,14 @@ let idleT; function idle() { clearTimeout(idleT); if ($('#app').hidden) return; 
    Only when automatic WhatsApp messages are on do the records stay in memory, because the messages could not be sent without them. */
 let away = null, lockBusy = Promise.resolve();
 function lock() {
-  if ($('#app').hidden) return; if ($('#dlg').open) $('#dlg').querySelector('[data-r="0"]')?.click();
+  if ($('#app').hidden) return; keepDraft(); if ($('#dlg').open) $('#dlg').querySelector('[data-r="0"]')?.click();
   const fields = [...document.querySelectorAll('#view input,#view select,#view textarea')].map(e => e.type === 'checkbox' ? e.checked : e.value); away = { fields };
   $('#app').hidden = true; for (const i of ['view', 'nav', 'banner', 'print', 'rxbar', 'dlg', 'toast', 'tip']) $('#' + i).textContent = ''; $('#toast').hidden = $('#tip').hidden = true;
   $('#lock').hidden = false; $('#lock').innerHTML = `<div class="gate"><div class="card"><h1>Locked</h1><p class="mut">Your work on the screen is kept.</p><form data-f="unlock"><div class="err"></div><label class="f">Password<input type="password" name="a" required autocomplete="current-password"></label><button class="pri">Open</button></form></div></div>`; $('#lock input').focus();
   lockBusy = (async () => {
-    await Promise.allSettled([qp, saving]); await Promise.allSettled([Rx.flush()]); clearTimeout(bkT); if (bk.need && bk.ok) await backupNow(); await bkBusy.catch(() => { }); await Sync.idle(); if (S.wa?.on || S.job) return;
+    await Promise.allSettled([qp, saving, draftQ]); await Promise.allSettled([Rx.flush()]); clearTimeout(bkT); if (bk.need && bk.ok) await backupNow(); await bkBusy.catch(() => { }); await Sync.idle(); if (S.wa?.on || S.job) return;
     away.ct = await Store.seal({ view, pid, tab, V, dirty, q, choice, mphOpen, msg: msg && { ...msg, sent: [...msg.sent] } }); Store.forget(); V = msg = choice = null; q = '';
-    S.patients = new Map(); S.visits = new Map(); S.hist = []; S.clash = []; S.sent = []; S.log = []; S.drugs = []; S.job = null; S.wa = { tpl: {} };
+    S.patients = new Map(); S.visits = new Map(); S.hist = []; S.clash = []; S.drafts = []; S.sent = []; S.log = []; S.drugs = []; S.job = null; S.wa = { tpl: {} };
   })();
 }
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, idle, true);
@@ -1003,6 +1011,7 @@ function banner() {
   else if (!bk.dir && !Phone.copied() && real && bk.need && (!bk.at || Date.now() - Date.parse(bk.at) > 864e5)) h = `<div class="note warn"><span>These records are only on this laptop. Set a backup folder in Settings, or save a copy now.</span><button class="sm" data-a="dlbackup">Save a backup copy</button></div>`;
   if (n) h = `<div class="note bad"><span><b>${n} damaged record${n > 1 ? 's' : ''} could not be opened</b> (${badText()}). Everything else is available. Restore a good backup from Settings to bring ${n > 1 ? 'them' : 'it'} back.</span></div>` + h;
   if (S.weak) h += '<div class="note warn"><span>Your password is easy to guess. Choose a stronger one in Settings.</span><button class="sm" data-a="nav" data-v="settings">Open Settings</button></div>';
+  h = openDrafts().map(d => `<div class="note warn"><span><b>Unsaved visit of ${esc(S.patients.get(d.v.pid).name)}</b>, kept on ${when(d.at)}.</span><button class="sm pri" data-a="draftopen" data-id="${esc(d.v.id)}">Open it</button><button class="sm" data-a="draftdrop" data-id="${esc(d.v.id)}">Discard</button></div>`).join('') + h;
   h = Sync.noteHtml() + h; if (!away) $('#banner').innerHTML = h; Sync.bar();
 }
 
@@ -1562,7 +1571,7 @@ function render() {
   $('#view').innerHTML = ({ today: todayView, patients: patientsView, vaccines: vaccinesView, medicines: MED.view, messages: messagesView, settings: settingsView, form: formView, patient: patientView })[view](); banner();
   if (view === 'patient' && tab === 'visit') live();
 }
-async function leave() { if (!dirty) return true; if (await ask('Leave without saving?', 'What you typed on this page has not been saved.', 'Leave', true)) { dirty = false; return true; } return false; }
+async function leave() { if (!dirty) return true; if (await ask('Leave without saving?', 'What you typed on this page has not been saved.', 'Leave', true)) { if (view === 'patient' && V) dropDraft(V.id); dirty = false; return true; } return false; }
 async function go(v, id, t) { if (!await leave()) return; view = v; pid = id ?? null; if (v === 'patient') { tab = t || 'visit'; if (tab === 'visit') newVisit(); chart.ref = null; } render(); scrollTo(0, 0); Phone.mark(); }
 
 /* ---------- today and patients ---------- */
@@ -1630,6 +1639,18 @@ function patientView() {
   return header(p) + `<div class="tabs">${[['visit', V?.old ? 'Edit visit' : 'New visit'], ['growth', 'Growth charts'], ['vaccines', 'Vaccines'], ['history', 'Past visits']].map(([k, t]) => `<button data-a="tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${t}</button>`).join('')}</div>` + ({ visit: visitView, growth: growthView, vaccines: vaxView, history: historyView })[tab](p);
 }
 let vBase = '';
+/* An unsaved visit is kept, encrypted, on this device every 2 seconds, so that it comes back after a power cut or a crash.
+   It is not a saved visit: it is not in the backup, is not shared, and goes away when the visit is saved or left without saving. */
+let draftWas = '', draftQ = Promise.resolve();
+function keepDraft() {
+  if (away || !dirty || view !== 'patient' || !V || V.pid !== pid) return; const j = JSON.stringify(V); if (j === draftWas) return; draftWas = j;
+  const d = { v: JSON.parse(j), base: vBase, at: Date.now() }, tell = t => { const e = $('#kept'); if (e && V?.id === d.v.id) e.innerHTML = t; };
+  draftQ = draftQ.then(() => Store.draft.set(d.v.id, d)).then(() => tell('Not saved yet. A copy is kept on this device.'), () => { draftWas = ''; tell('<span class="tag bad">This visit is not kept. Please save it now.</span>'); });
+}
+function dropDraft(id) { draftWas = ''; S.drafts = S.drafts.filter(d => d.v.id !== id); const e = $('#kept'); if (e) e.textContent = ''; return draftQ = draftQ.then(() => Store.draft.del(id)).catch(() => { }); }
+const openDrafts = () => S.drafts.filter(d => S.patients.has(d.v.pid) && !(dirty && V?.id === d.v.id));
+async function openDraft(id) { const d = S.drafts.find(x => x.v.id === id); if (!d || !await leave()) return; pid = d.v.pid; newVisit(); V = structuredClone(d.v); vBase = d.base; mphOpen = !!V.mph; dirty = true; view = 'patient'; tab = 'visit'; chart.ref = null; S.drafts = S.drafts.filter(x => x !== d); render(); scrollTo(0, 0); Phone.mark(); toast('This is the visit as you left it. Check it, then save.'); }
+setInterval(keepDraft, 2000); addEventListener('pagehide', keepDraft); document.addEventListener('visibilitychange', () => { if (document.hidden) keepDraft(); });
 function newVisit(from) { const p = S.patients.get(pid); if (from) V = { ...structuredClone(from), old: true }, vBase = JSON.stringify(from); else V = { id: uid(), pid, date: today(), pos: Core.monthsDone(p.dob, today()) < 24 ? 'L' : 'S', w: '', h: '', hc: '', temp: '', cc: '', oe: '', dx: '', advice: '', fu: '', rx: [], at: Date.now() }; dirty = false; mphOpen = !!V.mph; choice = null; MED.reset(); }
 
 const vi = (k, l, o = '') => `<label class="f">${l}<input data-v="${k}" value="${esc(V[k])}" ${o}></label>`, va = (k, l) => `<label class="f">${l}<textarea data-v="${k}" rows="2">${esc(V[k])}</textarea></label>`;
@@ -1639,7 +1660,7 @@ function visitView(p) {
   <div class="card"><h2>Consultation</h2><div style="display:grid;gap:10px">${va('cc', 'Complaints')}${va('oe', 'Examination')}<label class="f">Diagnosis (separate with commas)<input data-v="dx" list="dxl" value="${esc(V.dx)}"></label><datalist id="dxl">${dl.map(d => `<option value="${esc(d)}">`).join('')}</datalist></div></div></div>
   <div><div class="card"><h2>Prescription ${allergyTag(p)}</h2><div id="rx"></div>${MED.box()}<form data-f="quick" autocomplete="off" style="margin-top:12px" ${S.settings.strictMed ? 'hidden' : ''}><label class="f">Or add a medicine outside the catalogue: pick from your list, or write a line such as "Paracetamol 250 SOS 3 days"<input name="line" list="dl" placeholder="Medicine"></label><datalist id="dl">${S.drugs.map(d => `<option value="${esc(d.name + ' ' + d.form)}">`).join('')}</datalist><button class="sm" style="margin-top:8px">Add medicine</button></form><div id="pick"></div></div>
   <div class="card" style="display:grid;gap:10px">${va('advice', 'Advice')}<div class="row">${vi('fu', 'Follow-up date', `type="date" min="${esc(V.date)}"`)}<span class="row" style="align-self:flex-end">${[3, 5, 7, 14, 30].map(d => `<button type="button" class="sm" data-a="fu" data-v="${d}">${d} days</button>`).join('')}</span></div></div></div></div>
-  <div class="stick"><button class="pri" data-a="saveprint">Save and print</button><button data-a="savesend">Save and send on WhatsApp</button><button data-a="savevisit">Save</button><span class="mut sml" id="gatewhy"></span><span id="rxtag">${S.visits.has(V.id) ? Rx.tag(S.visits.get(V.id)) : ''}</span></div>`;
+  <div class="stick"><button class="pri" data-a="saveprint">Save and print</button><button data-a="savesend">Save and send on WhatsApp</button><button data-a="savevisit">Save</button><span class="mut sml" id="gatewhy"></span><span class="mut sml" id="kept"></span><span id="rxtag">${S.visits.has(V.id) ? Rx.tag(S.visits.get(V.id)) : ''}</span></div>`;
 }
 /* Mid-parental height, only when the doctor asks for it. Heights are kept with the patient; a copy stays in the visit for reprints. */
 let mphOpen = false;
@@ -1682,7 +1703,9 @@ function rxNote(r) {
   let t = '<span class="mut">Not in your favourites, so no dose check.</span>';
   if (x) { const { d, k, c } = x; w.push(...c.warn); if (!d.ok) w.push('You have not checked this medicine in Settings yet');
     t = c.need ? '<span class="tag warn">Enter weight to calculate the dose</span>' : c.fixed ? '<span class="mut">Fixed dose, not by weight</span>' : `<span class="num">${d.mgkg} mg/kg × ${k.kg} kg${k.from ? ` (weight of ${dmy(k.from)})` : ''} = ${Core.dose({ ...d, mg: 0 }, k.kg).text}${c.capped ? ' <b>(at maximum dose)</b>' : ''}${c.qty ? `. ${esc(c.text)} gives ${+c.actual.toFixed(1)} mg (${+c.perKg.toFixed(1)} mg/kg)` : ''}.${dayNote(d, r, k.kg, w)}</span>`;
-    if (r.manual && !c.fixed && c.text && r.dose !== c.text) w.push(`You changed the dose. Calculated dose is ${c.text}`); }
+    if (r.manual && !c.fixed && c.text && r.dose !== c.text) w.push(r.dose ? `You changed the dose. Calculated dose is ${c.text}` : `Write the dose. Calculated dose is ${c.text}`);
+    if (r.manual && r.dose && !c.fixed && mgWritten(d, r.dose) == null) w.push('The dose could not be checked. Write it as mL or mg'); }
+  if (r.wrote) t += `<div class="mut">You wrote: "${esc(r.wrote)}"</div>`; if (r.left) w.unshift(`Not used from your line: "${r.left}". ${r.dose ? 'Check the dose' : 'Write the dose'}`);
   return { t, w, hit };
 }
 function drawRx() {
@@ -1698,19 +1721,29 @@ function why() { const n = V.rx.filter(r => !r.ok).length; const e = $('#gatewhy
 /* A medicine is added by itself only when every word and number of the line fits exactly one favourite. Otherwise the doctor chooses. */
 const RT = [[/\b(po|p\/o|per oral|orally|oral)\b/i, 'Oral'], [/\b(iv|i\.v\.?)(?=\s|$)/i, 'IV'], [/\b(im|i\.m\.?)(?=\s|$)/i, 'IM'], [/\b(sc|s\/c|subcut)\b/i, 'SC'], [/\b(neb|nebuli[sz]ed|nebuli[sz]ation)\b/i, 'Nebulised'], [/\b(inh|inhaled|inhaler|mdi)\b/i, 'Inhaled'], [/\b(pr|p\/r|per rectal|rectal)\b/i, 'Rectal'], [/\b(topical|l\/a|local application)\b/i, 'On the skin']];
 const toks = t => (t.toLowerCase().replace(/clavulan\w*|clav\b/g, 'clavulanate').replace(/\b(syp|syr)\b/g, 'syrup').match(/\d+(?:\.\d+)?|[a-z]+\d*/g) || []).filter(x => !/^(mg|ml|mcg|iu|g|per|and|with|the|for)$/.test(x));
+const NUM = '(?:\\d\\s+1/2|\\d\\s*½|1/2|1/4|3/4|½|¼|¾|half|\\d+(?:\\.\\d+)?)', DOSE = new RegExp(`(^|[\\s,(])((?:${NUM}\\s*(?:-|to)\\s*)*${NUM})\\s*(ml|puffs?|sprays?|drops?|tab(?:let)?s?|cap(?:sule)?s?|tsp|teaspoons?|sachets?)\\b(?!\\s*/)`, 'gi');
 function parseLine(s) {
   s = s.trim(); const exact = S.drugs.find(d => (d.name + ' ' + d.form).toLowerCase() === s.toLowerCase()); if (exact) return { add: mk(exact, {}) };
   let freq, days, route, dose, rest = s;
-  rest = rest.replace(/(?:\bfor\s+)?(\d+)\s*(?:days?|d)\b/i, (_, n) => (days = n, ' ')).replace(/[x×]\s*(\d+)\b(?!\s*m)/i, (m, n) => days ? m : (days = n, ' ')).replace(/\b(od|bd|bid|tds|tid|qid|hs|sos|prn|stat)\b/i, (_, f) => (freq = { BID: 'BD', TID: 'TDS', PRN: 'SOS' }[f.toUpperCase()] || f.toUpperCase(), ' '))
-    .replace(/(^|[^\/\d.])(\d+(?:\.\d+)?)\s*(ml|puffs?|drops?)\b/i, (m, a, n, u) => (dose = `${n} ${/^ml$/i.test(u) ? 'mL' : u.toLowerCase()}`, a + ' '));
+  rest = rest.replace(/(?:\bfor\s+)?(\d+)\s*(?:days?|d)\b/i, (_, n) => (days = n, ' ')).replace(/[x×]\s*(\d+)\b(?!\s*m)/i, (m, n) => days ? m : (days = n, ' ')).replace(/\b(od|bd|bid|tds|tid|qid|hs|sos|prn|stat)\b/i, (_, f) => (freq = { BID: 'BD', TID: 'TDS', PRN: 'SOS' }[f.toUpperCase()] || f.toUpperCase(), ' '));
+  /* A strength such as "120 mg / 5 ml" is joined into one word first, so that its 5 ml is never taken as the dose. */
+  rest = rest.replace(/(?<![\d.\/])(?!(?:1\/2|1\/4|3\/4)(?!\d))\d+(?:\.\d+)?\s*(?:mg|mcg|iu)?\s*(?:\/|\bper\b|\bin\b)\s*\d*(?:\.\d+)?\s*ml\b/gi, m => m.replace(/\s+/g, '_'));
+  for (const m of rest.matchAll(DOSE)) { const u = m[3].toLowerCase(), n = parseFloat(m[2]); if (/^(tab|cap)/.test(u) && n > 4 || /^drop/.test(u) && n > 20) continue; // "500 tab" is a strength
+    dose = m[2].replace(/\s*(-|to)\s*/gi, '-').replace(/\s+/g, ' ') + ' ' + (u === 'ml' ? 'mL' : u); rest = rest.slice(0, m.index) + m[1] + ' ' + rest.slice(m.index + m[0].length); break; }
   for (const [re, n] of RT) if (re.test(rest)) { route = n; rest = rest.replace(re, ' '); break; }
   route ||= /\b(nasal|nose)\b/i.test(rest) ? 'Nasal' : /\beye\b/i.test(rest) ? 'Eye' : /\bear\b/i.test(rest) ? 'Ear' : /\b(cream|ointment|lotion)\b/i.test(rest) ? 'On the skin' : undefined;
-  const o = { route, freq, days, dose }, form = /^(syp|syrup|tab|tablet|cap|capsule|drops?|inj|susp)\b\.?\s*/i.exec(rest.trim())?.[0] || '', bare = rest.trim().slice(form.length).replace(/\s+/g, ' ').trim(), w = toks(rest), first = toks(bare)[0] || '';
-  const fits = d => { const t = toks(d.name + ' ' + d.form); return w.length && w.every(x => t.some(y => /^\d/.test(x) || x.length < 3 ? x === y : y.startsWith(x))); };
+  const plain = t => t.replace(/_/g, ' '), form = /^(syp|syrup|tab|tablet|cap|capsule|drops?|inj|susp)\b\.?\s*/i.exec(rest.trim())?.[0] || '', bare = rest.trim().slice(form.length).replace(/\s+/g, ' ').trim(), words = rest.trim().split(/\s+/), first = toks(bare)[0] || '';
+  /* The words and numbers of the line that do not belong to this medicine. The 5 of "120 mg/5 mL" counts only when it is written as part of a strength. */
+  const leftOf = (d, named) => { const all = toks(d.name + ' ' + d.form), own = toks(d.name + ' ' + d.form.replace(/\/\s*[\d.]*\s*mL/gi, ' ')), out = []; let skip = named, was = false;
+    for (const w of words) { const t = toks(w); if (!t.length) { if (was && /[a-z]/i.test(w)) out.push(w); was = false; continue; } if (skip && t[0] === first) { skip = false; t.shift(); }
+      was = !t.every(x => (w.includes('/') ? all : own).some(y => /^\d/.test(x) || x.length < 3 ? x === y : y.startsWith(x))); if (was) out.push(plain(w)); } return out.join(' '); };
+  const fits = d => words.some(w => toks(w).length) && !leftOf(d);
+  /* What was not used is shown with the medicine. If it holds a number that may be the dose, the dose stays empty and the doctor writes it. */
+  const make = d => { const left = leftOf(d, true), n = !dose && /\d/.test(left.replace(/\b(?:every\s+|q\s*)?\d+\s*(?:hourly|hours?|hrs?|h)\b|\b\d-\d-\d(?:-\d)?\b/gi, '')), r = { ...mk(d, { route, freq, days, dose }), wrote: s, left }; return n ? { ...r, dose: '', manual: true } : r; };
   const all = S.drugs.filter(fits), named = all.filter(d => toks(d.name)[0].startsWith(first)), near = S.drugs.filter(d => { const n = toks(d.name)[0] || ''; return first.length > 2 && (n.startsWith(first) || (first.length > 5 && Core.lev(first, n) <= 2)); });
-  const name = (bare.match(/^[^\d]+/) || [bare])[0].trim() || bare, asWritten = { drug: null, name, form: [bare.slice(name.length).trim(), form.trim()].filter(Boolean).join(' '), dose: dose || '', route: route || '', freq: freq || 'OD', days: days || '', instr: '', manual: true, ok: false };
-  if (named.length === 1) return { add: mk(named[0], o) }; const pick = named.length ? named : near;
-  return pick.length ? { pick: pick.map(d => mk(d, o)), asWritten, exact: named.length > 0 } : { add: asWritten };
+  const name = (bare.match(/^[^\d]+/) || [bare])[0].trim() || bare, asWritten = { drug: null, name: plain(name), form: plain([bare.slice(name.length).trim(), form.trim()].filter(Boolean).join(' ')), dose: dose || '', route: route || '', freq: freq || 'OD', days: days || '', instr: '', manual: true, ok: false, wrote: s };
+  if (named.length === 1) return { add: make(named[0]) }; const pick = named.length ? named : near;
+  return pick.length ? { pick: pick.map(make), asWritten, exact: named.length > 0 } : { add: asWritten };
 }
 const mk = (d, o) => ({ drug: d.id, name: d.name, form: d.form, dose: o.dose || d.fixed || '', manual: !!o.dose, route: o.route || d.route || '', freq: o.freq || d.freq || 'OD', days: o.days || d.days || '', instr: d.instr || '', abx: !!d.abx, ok: false, kg: undefined });
 let choice = null;
@@ -1732,7 +1765,7 @@ async function saveVisit(print) {
   { const now = S.visits.get(V.id); if (V.old && !now && !await ask('Save this visit again?', 'It was removed on another device while you had it open.', 'Save it')) return; if (V.old && now && JSON.stringify(now) !== vBase && !await ask('Changed on another device', 'This visit was changed on another device while you had it open. If you save, yours is used and the other one is kept under "Earlier versions".', 'Save mine', true)) return; }
   const v = { ...V }; delete v.old; delete v.printed;
   if (print === 'send') { const was = S.visits.get(v.id), bare = ({ printed, ...x }) => JSON.stringify(x); if (was?.printed && bare(was) === bare(v)) return Rx.send(v.id); }
-  if (print) v.printed = new Date().toISOString(); if (!await save([['v:' + v.id, v]])) return; S.visits.set(v.id, v); V.old = true; vBase = JSON.stringify(v); dirty = false; toast('Saved. ' + WA.planned(p)); render(); if (print === 'send') return Rx.send(v.id); if (print) { await printRx(p, v); await Rx.after(v); }
+  if (print) v.printed = new Date().toISOString(); if (!await save([['v:' + v.id, v]])) return; S.visits.set(v.id, v); V.old = true; vBase = JSON.stringify(v); dirty = false; dropDraft(v.id); toast('Saved. ' + WA.planned(p)); render(); if (print === 'send') return Rx.send(v.id); if (print) { await printRx(p, v); await Rx.after(v); }
 }
 
 /* ---------- printing ---------- */
@@ -1876,8 +1909,10 @@ const acts = {
   printgrowth: () => printGrowth(S.patients.get(pid)),
   reprint: e => { const v = S.visits.get(e.id); if (rxBlocked(v)) return; printRx(S.patients.get(pid), v); },
   async repeat(e) { if (!await leave()) return; const old = S.visits.get(e.id); newVisit(); const gone = []; V.rx = old.rx.map(r => { if (r.prod) { if (!MED.usable(r.prod.id)) { gone.push(r.name); return null; } return { ...MED.line(MED.by(r.prod.id)), route: r.route, freq: r.freq, days: r.days, instr: r.instr }; } const d = S.drugs.find(x => x.id === r.drug); return d ? mk(d, { route: r.route, freq: r.freq, days: r.days }) : { ...r, ok: false, manual: true, alg: false, algWhy: '' }; }).filter(Boolean); dirty = true; tab = 'visit'; render(); if (gone.length) toast(`${gone.join(', ')} left out: no longer a verified product. Please choose again.`, true); },
-  async editvisit(e) { if (!await leave()) return; newVisit(S.visits.get(e.id)); tab = 'visit'; render(); },
-  async delvisit(e) { const v = S.visits.get(e.id); if (await ask('Remove this visit?', `The visit of ${dmy(v.date)} will be hidden. You can put it back from Settings.`, 'Remove visit', true) && await save([['v:' + v.id, null]])) { S.visits.delete(v.id); if (V?.id === v.id) newVisit(); render(); } },
+  draftopen: e => openDraft(e.id),
+  async draftdrop(e) { if (await ask('Discard this unsaved visit?', 'What was typed in it is erased. Saved visits do not change.', 'Discard', true)) { await dropDraft(e.id); banner(); } },
+  async editvisit(e) { if (S.drafts.some(d => d.v.id === e.id) && !(dirty && V?.id === e.id)) return openDraft(e.id); if (!await leave()) return; newVisit(S.visits.get(e.id)); tab = 'visit'; render(); },
+  async delvisit(e) { const v = S.visits.get(e.id); if (await ask('Remove this visit?', `The visit of ${dmy(v.date)} will be hidden. You can put it back from Settings.`, 'Remove visit', true) && await save([['v:' + v.id, null]])) { S.visits.delete(v.id); await dropDraft(v.id); if (V?.id === v.id) newVisit(); render(); } },
   async delpatient() { const p = S.patients.get(pid), vs = visitsOf(pid); if (await ask(`Remove ${p.name}?`, `The patient and ${vs.length} visit${vs.length === 1 ? '' : 's'} will be hidden, and reminders stop. You can put them back from Settings.`, 'Remove patient', true) && await save([['p:' + pid, null], ...vs.map(v => ['v:' + v.id, null])])) { vs.forEach(v => S.visits.delete(v.id)); S.patients.delete(pid); dirty = false; go('patients'); } },
   async putback(e) {
     const { h, all, t } = removedList().find(x => x.h.id === e.id), l = h.of[0] === 'p' ? all : [h], back = l.map(x => ({ ...x, back: new Date().toISOString() }));
@@ -1885,7 +1920,7 @@ const acts = {
   },
   async erase(e) {
     const { h, t } = removedList().find(x => x.h.id === e.id), kid = h.of[0] === 'p', gone = S.hist.filter(x => kid ? x.pid === h.pid : x.of === h.of), msgs = kid ? S.sent.filter(m => m.pid === h.pid) : [];
-    if (await ask(`Erase ${t} for good?`, `This cannot be undone. Every version${kid ? ', every visit and the message records' : ''} will be erased from this laptop. Older backup files still hold a copy until you delete them.`, 'Erase for good', true) && await save([...gone.map(x => ['h:' + x.id, null]), ...msgs.map(m => ['m:' + m.id, null]), ...S.clash.filter(c => kid ? c.pid === h.pid : c.of === h.of).map(c => ['c:' + c.id, null]), ...(Sync.on() ? [...new Set(gone.map(x => x.of))].filter(k => !(k[0] === 'p' ? S.patients : S.visits).has(k.slice(2))).map(k => [k, null]) : [])], true, true)) { S.hist = S.hist.filter(x => !gone.includes(x)); S.sent = S.sent.filter(m => !msgs.includes(m)); toast('Erased'); keepScroll(); }
+    if (await ask(`Erase ${t} for good?`, `This cannot be undone. Every version${kid ? ', every visit and the message records' : ''} will be erased from this laptop. Older backup files still hold a copy until you delete them.`, 'Erase for good', true) && await save([...gone.map(x => ['h:' + x.id, null]), ...msgs.map(m => ['m:' + m.id, null]), ...S.clash.filter(c => kid ? c.pid === h.pid : c.of === h.of).map(c => ['c:' + c.id, null]), ...(Sync.on() ? [...new Set(gone.map(x => x.of))].filter(k => !(k[0] === 'p' ? S.patients : S.visits).has(k.slice(2))).map(k => [k, null]) : [])], true, true)) { S.hist = S.hist.filter(x => !gone.includes(x)); S.sent = S.sent.filter(m => !msgs.includes(m)); for (const d of S.drafts.filter(d => kid ? d.v.pid === h.pid : 'v:' + d.v.id === h.of)) await dropDraft(d.v.id); toast('Erased'); keepScroll(); }
   },
   vax: e => setVax(e.id, () => e.v === 'today' ? { s: 'given', date: today() } : e.v === 'na' ? { s: 'na' } : null),
   fuend: e => queue(async () => { const v = { ...S.visits.get(e.id), fuEnd: { s: e.v, date: today() } }; if (await ask(e.v === 'done' ? 'Follow-up done?' : 'Cancel this follow-up?', `The follow-up of ${dmy(v.fu)} will be closed, and its reminders stop.`, e.v === 'done' ? 'Mark as done' : 'Cancel follow-up') && await save([['v:' + v.id, v]])) { S.visits.set(v.id, v); if (V?.id === v.id) V.fuEnd = v.fuEnd, vBase = JSON.stringify(v); $('.pt').outerHTML = header(S.patients.get(v.pid)); } }),
