@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://graph.facebook.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
-<meta name="opd-server" content="1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#17354a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="CHILD CLINIC"><link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/icon.png"><title>CHILD CLINIC</title>
+<meta name="opd-server" content="1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#17354a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="CHILD CLINIC"><meta name="mobile-web-app-capable" content="yes"><link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/icon.png"><title>CHILD CLINIC</title>
 <style>:root{--ink:#1d2b38;--mut:#5a6977;--line:#d5dde3;--bg:#eef2f4;--card:#fff;--acc:#1b5e86;--accs:#e3eff6;--kid:#c2410c;--bad:#a61b1b;--bads:#fcebea;--warn:#7a4b00;--warns:#fdf2dc;--ok:#1c6b41;--oks:#e5f4eb}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
@@ -45,6 +45,17 @@ dialog{border:0;border-radius:12px;padding:22px;max-width:460px;width:calc(100% 
 #lock{position:fixed;inset:0;background:var(--bg);z-index:100;overflow:auto}
 .stick{position:sticky;bottom:0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:0 -4px 14px #17354a14}
 @media(max-width:900px){#app{grid-template-columns:1fr}nav{position:static;height:auto;flex-direction:row;flex-wrap:wrap;padding:8px}nav .brand{width:100%;padding:4px 10px}nav .sp{display:none}main{padding:14px}.two,.pt{grid-template-columns:minmax(0,1fr)}.rx .g{grid-template-columns:1fr 1fr}}
+nav .pages{display:contents}nav svg{display:none}
+/* Phones: the pages are at the bottom under the thumb, and boxes use 16px letters because an iPhone zooms in on smaller ones. */
+@media(max-width:600px){.xl{display:none}
+#trial{padding-top:calc(6px + env(safe-area-inset-top))!important}#app{grid-template-rows:auto 1fr}
+nav{flex-wrap:nowrap;align-items:center;padding:6px max(10px,env(safe-area-inset-right)) 6px max(10px,env(safe-area-inset-left))}nav .brand{width:auto;flex:1;min-width:0;padding:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}nav #syncbar{padding:0!important}
+nav .pages{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:20;background:#17354a;padding:4px 2px calc(4px + env(safe-area-inset-bottom))}nav .pages button{flex:1 1 0;min-width:0;min-height:50px;padding:4px 0;text-align:center;font-size:11px;line-height:1.2}nav svg{display:block;width:22px;height:22px;margin:0 auto 3px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+main{padding:12px 12px calc(84px + env(safe-area-inset-bottom))}.card{padding:13px}
+.stick{bottom:calc(58px + env(safe-area-inset-bottom));padding:8px;gap:6px;z-index:6}.stick button{flex:1 1 auto;padding:8px 9px;font-size:14px}.stick #gatewhy:empty,.stick #rxtag:empty{display:none}
+.head input[type=search]{width:100%!important}.head>.row{width:100%}.tabs{flex-wrap:nowrap}.tabs button{flex:1 1 auto;padding:9px 4px;font-size:14px}
+input:not([type=checkbox]),select,textarea,label.f>input,label.f>select,label.f>textarea{font-size:16px}th,td{padding:8px 6px}#toast{bottom:calc(170px + env(safe-area-inset-bottom))}}
+@media(pointer:coarse){input:not([type=checkbox]),select,textarea,label.f>input,label.f>select,label.f>textarea{font-size:16px}}
 #print{display:none}
 @media print{html,body{background:#fff}body>*:not(#print){display:none!important}#print{display:block}
 #print{color:#000;font-size:10.5pt;line-height:1.38}#print .lh{display:flex;justify-content:space-between;gap:14px;border-bottom:1.6pt solid #17354a;padding-bottom:6pt;margin-bottom:6pt}#print .lh .cn{font-size:17pt;font-weight:750;line-height:1.15;color:#17354a;overflow-wrap:anywhere}#print .lh .dn{font-size:12pt;font-weight:700}#print .lh small{display:block;font-size:8.5pt}#print .lh>div:last-child{text-align:right}
@@ -55,7 +66,7 @@ dialog{border:0;border-radius:12px;padding:22px;max-width:460px;width:calc(100% 
 </style>
 </head>
 <body>
-<style>@media(min-width:901px){nav{height:calc(100vh - 36px)!important}}#syncbar .tag{white-space:normal}</style><div style="background:#7a4b00;color:#fff;text-align:center;padding:6px 12px;font-weight:600">TEST VERSION. Use invented patients only.</div>
+<style>@media(min-width:901px){nav{height:calc(100vh - 36px)!important}}#syncbar .tag{white-space:normal}</style><div id="trial" style="background:#7a4b00;color:#fff;text-align:center;padding:6px 12px;font-weight:600">TEST VERSION. Use invented patients only.</div>
 <div id="gate" class="gate"></div>
 <div id="app" hidden><nav id="nav"></nav><main><div id="banner"></div><div id="rxbar" role="status"></div><div id="view"></div></main></div>
 <div id="lock" hidden></div>
@@ -887,7 +898,7 @@ function weakPw(pw) {
 const gate = h => { $('#gate').innerHTML = `<div class="card">${h}</div>`; };
 const err = t => { const e = document.querySelector('#gate .err, #lock .err'); if (e) e.innerHTML = t ? `<div class="note bad">${esc(t)}</div>` : ''; };
 function firstRun() {
-  gate(`<h1>Child Clinic OPD</h1>${Sync.web ? '<div class="note" style="margin:10px 0"><span><b>Second device, such as an iPad?</b> Do not choose a password here.</span></div><button data-a="joinform">Connect this device to my clinic records</button><hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><p><b>First device</b></p>' : ''}<p class="mut" style="margin-top:6px">Choose a password. All records on this laptop are locked with it.</p><form data-f="create"><div class="err"></div>
+  gate(`<h1>Child Clinic OPD</h1>${Phone.tip()}${Sync.web ? '<div class="note" style="margin:10px 0"><span><b>Second device, such as an iPad?</b> Do not choose a password here.</span></div><button data-a="joinform">Connect this device to my clinic records</button><hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><p><b>First device</b></p>' : ''}<p class="mut" style="margin-top:6px">Choose a password. All records on this laptop are locked with it.</p><form data-f="create"><div class="err"></div>
   <label class="f">Password (at least 12 characters, such as four words that do not belong together)<input type="password" name="a" required autocomplete="new-password" autofocus></label><label class="f">Type it again<input type="password" name="b" required autocomplete="new-password"></label>
   <button class="pri">Start</button></form><hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><button class="lnk" data-a="restoreform">I have a backup to restore</button>`);
 }
@@ -974,7 +985,7 @@ async function backupState() { bk.at = await Store.local.get('backupAt') || null
 function backupSoon() { bk.need = true; Store.local.set('changed', true).catch(() => { }); clearTimeout(bkT); bkT = setTimeout(() => { if (bk.ok) backupNow().then(banner); else banner(); }, 1500); }
 const backupName = () => `child-clinic-backup-${today()}${S.bad?.length ? '-damaged' : ''}.json`; // never written over a good copy of the same day
 /* A child can be registered only when a second copy of the records exists or can be written */
-const backupSafe = () => bk.ok || (!!bk.at && Date.now() - Date.parse(bk.at) < 864e5);
+const backupSafe = () => bk.ok || Phone.copied() || (!!bk.at && Date.now() - Date.parse(bk.at) < 864e5);
 let bkChecked = false;
 function backupNow() {
   return bkBusy = bkBusy.catch(() => { }).then(async () => {
@@ -989,7 +1000,7 @@ const badText = () => { const c = {}; for (const k of S.bad) { const t = { p: 'p
 function banner() {
   const real = [...S.patients.values()].some(p => !p.sample); let h = ''; const n = S.bad?.length;
   if (bk.dir && !bk.ok) h = `<div class="note warn"><span>Automatic backup is paused until you allow the backup folder again.</span><button class="sm" data-a="resume">Allow backup folder</button></div>`;
-  else if (!bk.dir && real && bk.need && (!bk.at || Date.now() - Date.parse(bk.at) > 864e5)) h = `<div class="note warn"><span>These records are only on this laptop. Set a backup folder in Settings, or save a copy now.</span><button class="sm" data-a="dlbackup">Save a backup copy</button></div>`;
+  else if (!bk.dir && !Phone.copied() && real && bk.need && (!bk.at || Date.now() - Date.parse(bk.at) > 864e5)) h = `<div class="note warn"><span>These records are only on this laptop. Set a backup folder in Settings, or save a copy now.</span><button class="sm" data-a="dlbackup">Save a backup copy</button></div>`;
   if (n) h = `<div class="note bad"><span><b>${n} damaged record${n > 1 ? 's' : ''} could not be opened</b> (${badText()}). Everything else is available. Restore a good backup from Settings to bring ${n > 1 ? 'them' : 'it'} back.</span></div>` + h;
   if (S.weak) h += '<div class="note warn"><span>Your password is easy to guess. Choose a stronger one in Settings.</span><button class="sm" data-a="nav" data-v="settings">Open Settings</button></div>';
   h = Sync.noteHtml() + h; if (!away) $('#banner').innerHTML = h; Sync.bar();
@@ -1117,7 +1128,7 @@ const WA = (() => {
    The copy is drawn on this computer from the same page that is printed. Without WhatsApp's own connection it is put on the clipboard and the
    parent's chat is opened, so nothing about the child is written in a web address. With the connection it goes as a PDF through Meta. */
 const Rx = (() => {
-  const WAIT = 10; let hold = null, going = Promise.resolve(), hideT;
+  const WAIT = 10; let hold = null, ready = null, going = Promise.resolve(), hideT;
   const nice = ph => `${ph.slice(2, 7)} ${ph.slice(7)}`, pasteKey = /mac/i.test(navigator.platform) ? 'Cmd + V' : 'Ctrl + V';
   const PARTS = ['date', 'w', 'h', 'hc', 'temp', 'pos', 'cc', 'oe', 'dx', 'advice', 'fu', 'mph'], LINE = ['name', 'form', 'dose', 'route', 'freq', 'days', 'instr', 'qty'];
   function sig(v) { // changes whenever something on the prescription changes
@@ -1155,7 +1166,7 @@ const Rx = (() => {
   function bar(h, cls = '', secs) { clearTimeout(hideT); const e = $('#rxbar'); if (away) { e.innerHTML = ''; return; } e.innerHTML = h ? `<div class="note ${cls}"><span>${h}</span></div>` : ''; if (secs) hideT = setTimeout(() => e.innerHTML = '', secs * 1000); }
   async function agreed(p, ph) {
     if (p.rxOk === ph) return p;
-    if (!await ask(`Send prescriptions to ${nice(ph)}?`, `Read this number to the parent of ${p.name}. The copy shows the name, diagnosis and medicines. Continue only if the parent agrees.${api() ? '' : ` WhatsApp then opens with this number: press ${pasteKey} to paste the prescription, then Enter.`}`, 'Parent agrees')) return null;
+    if (!await ask(`Send prescriptions to ${nice(ph)}?`, `Read this number to the parent of ${p.name}. The copy shows the name, diagnosis and medicines. Continue only if the parent agrees.${api() ? '' : matchMedia('(pointer: coarse)').matches ? '' : ` WhatsApp then opens with this number: press ${pasteKey} to paste the prescription, then Enter.`}`, 'Parent agrees')) return null;
     const n = { ...S.patients.get(p.id), rxOk: ph }; if (!await save([['p:' + n.id, n]])) return null; S.patients.set(n.id, n); return n;
   }
   async function deliver(p, v, ph, doc) {
@@ -1170,6 +1181,8 @@ const Rx = (() => {
     p = await agreed(p, ph); if (!p) return; const last = gone(v)[0];
     if (last && last.st !== 'self' && last.sig === sig(v) && last.ph === ph && !await ask('Send it again?', last.st === 'ok' ? 'WhatsApp already accepted this same prescription for this number.' : 'It is not certain whether the last copy reached the parent.', 'Send again')) return;
     const c = await picture(p, v); if (api()) return going = deliver(p, v, ph, await pdf(c));
+    const f = new File([await pdf(c)], file(p, v), { type: 'application/pdf' });
+    if (Phone.canShare(f)) { ready = { p, v, ph, f }; return bar(`The prescription of ${esc(p.name)} is ready. Press Share, choose WhatsApp, then the chat of <b>${nice(ph)}</b>. <button class="sm pri" data-a="rxshare">Share</button> <button class="sm" data-a="rxdrop">Close</button>`); }
     let ok = true; try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blobOf(c, 'image/png') })]); } catch { ok = false; download(file(p, v), await pdf(c), 'application/pdf'); }
     const m = { id: uid(), kind: 'rx', ph, pid: p.id, vid: v.id, sig: sig(v), keys: [], at: Date.now(), st: 'self' }; if (await save([['m:' + m.id, m]])) S.sent.push(m);
     bar(ok ? `The prescription of ${esc(p.name)} is copied. In the WhatsApp chat of ${nice(ph)}, press <b>${pasteKey}</b>, then <b>Enter</b>.` : `The prescription of ${esc(p.name)} is saved in Downloads. Attach it in the WhatsApp chat of ${nice(ph)}, then delete the file, because it is not locked.`, '', 120); redraw();
@@ -1189,7 +1202,12 @@ const Rx = (() => {
   }
   const acts = {
     sendrx: e => { const v = S.visits.get(e.id); if (!v.printed) return toast('Open this visit with Edit and use "Save and send", so that the doses are checked first.', true); return rxBlocked(v) || send(v.id); },
-    rxstop: () => { if (hold) { clearInterval(hold.t); hold = null; bar('Stopped. No copy was sent.', '', 15); } }, rxnow: () => flush(),
+    rxstop: () => { if (hold) { clearInterval(hold.t); hold = null; bar('Stopped. No copy was sent.', '', 15); } }, rxnow: () => flush(), rxdrop: () => { ready = null; bar(''); },
+    /* On a phone the share window needs a fresh touch, so it opens from this button. */
+    async rxshare() {
+      const r = ready; if (!r) return; try { await navigator.share({ files: [r.f] }); } catch (e) { return e?.name === 'AbortError' ? undefined : toast('The share window did not open. Please try again.', true); } if (away) return; ready = null;
+      const m = { id: uid(), kind: 'rx', ph: r.ph, pid: r.p.id, vid: r.v.id, sig: sig(r.v), keys: [], at: Date.now(), st: 'self' }; if (await save([['m:' + m.id, m]])) S.sent.push(m); bar(`The prescription of ${esc(r.p.name)} was handed to the app you chose. Check in WhatsApp that it went to ${nice(r.ph)}.`, '', 60); redraw();
+    },
     async rxauto() { if (!S.wa.rxAuto && !await ask('Send every prescription by itself?', `After "Save and print", a PDF copy goes to the parent's WhatsApp ${WAIT} seconds later, unless you press "Do not send". Only parents who agreed get it.`, 'Turn on')) return; if (await WA.saveWa({ rxAuto: !S.wa.rxAuto })) render(); },
     async rxsample() { const c = await picture({ id: 'x', no: 'SAMPLE', name: 'Sample child', sex: 'M', dob: Core.addMonths(today(), -40), vax: Object.fromEntries(Core.VAX.map(v => [v.id, { s: 'given' }])) }, { id: 'x', date: today(), w: 14, h: 97, pos: 'S', dx: 'Sample page, not a prescription', rx: [] }); download('sample-prescription.pdf', await pdf(c), 'application/pdf'); }
   };
@@ -1356,10 +1374,37 @@ const Sync = (() => {
   /* The same for a new recovery code. The server takes it first: if it refuses, the old code stays on every device. */
   async function recovery(pw, n) { if (!T) return; const r = await api('vault', { vault: await Store.share.vault(n.meta), pw: await Store.share.proof(pw), rc: await Store.share.proof(n.code, null, true), no: T.vaultNo }, T.token); T.vaultNo = r.vaultNo; await keepT(); }
   const reachable = async () => { if (!T) return true; await run(); return !trouble; };
-  return { web, offerJoin, begin, start, run, soon, bar, card, forms: fms, acts, noteHtml, password, recovery, reachable, on: () => !!T, id: () => T?.id, letter: () => T?.letter || 'C', idle: () => running || Promise.resolve(), stop, merge, join3 };
+  return { web, offerJoin, begin, start, run, soon, bar, card, forms: fms, acts, noteHtml, password, recovery, reachable, on: () => !!T, fresh: () => !!T && !trouble && last && Date.now() - last < 864e5, id: () => T?.id, letter: () => T?.letter || 'C', idle: () => running || Promise.resolve(), stop, merge, join3 };
 })();
 
 const currentView = () => view;
+/* ---------- phone and tablet app ----------
+   The website version can be installed on a phone. It then has its own icon and window. On an iPhone or iPad the installed app keeps its
+   records apart from Safari, so it must be installed first and connected afterwards. */
+const Phone = (() => {
+  const web = Sync.web, touch = matchMedia('(pointer: coarse)').matches, apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; let offer = null, hidden = 0;
+  const tip = () => !web || !touch || installed() ? '' : apple
+    ? '<div class="note" id="inst"><span><b>Put the app on this device first.</b> In Safari press the Share button, then "Add to Home Screen", then "Add". Then open CHILD CLINIC from its icon and connect it there. The app does not see what was entered in Safari.</span></div>'
+    : `<div class="note" id="inst"><span><b>Put the app on this phone.</b> ${offer ? '<button class="sm" data-a="install">Install the app</button>' : 'In Chrome press the three dots, then "Add to Home screen", then "Install".'}</span></div>`;
+  const fresh = () => { const e = $('#inst'); if (e) e.outerHTML = tip(); };
+  if (web) {
+    addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; fresh(); }); addEventListener('appinstalled', () => { offer = null; toast('The app is installed. Open it from its icon.'); });
+  }
+  /* The phone's back button goes to the list, then to Today, and only then out of the app. */
+  const mark = () => { if (web && touch && currentView() !== 'today' && !history.state?.opd) history.pushState({ opd: 1 }, ''); };
+  addEventListener('popstate', async () => {
+    if (!web || !touch || $('#app').hidden) return; const d = $('#dlg'), v = currentView();
+    if (d.open) d.querySelector('[data-r="0"]')?.click(); else if (v !== 'today') await go(v === 'patient' || v === 'form' ? 'patients' : 'today'); mark();
+  });
+  /* Clocks stop while a phone sleeps, so the time away is checked on return. */
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { hidden = Date.now(); return; } const m = +S.settings?.lock || 0; if (hidden && m && !$('#app').hidden && Date.now() - hidden >= m * 6e4) lock(); hidden = 0; });
+  const canShare = f => { try { return web && touch && !!navigator.canShare?.({ files: [f] }); } catch { return false; } };
+  /* On a phone the second copy is the shared one, which the laptop also holds. A laptop still needs its backup file. */
+  const copied = () => web && touch && !!Sync.fresh();
+  return { tip, mark, copied, canShare, acts: { install: async () => { const o = offer; if (!o) return; offer = null; await o.prompt(); await o.userChoice; fresh(); } } };
+})();
+
 /* ---------- medicine catalogue ----------
    A small SQLite database, kept as one encrypted record beside the patients. It holds no patient information.
    Only products that the doctor has marked Verified can be chosen for a prescription. */
@@ -1509,16 +1554,16 @@ const MED = (() => {
   return { start, box, results, line, note, names, hit, blocked, usable, by, view, acts, forms: F, find, reset: () => { sq = ''; }, get state() { return state; } };
 })();
 
-const NAV = [['today', 'Today'], ['patients', 'Patients'], ['vaccines', 'Vaccines due'], ['medicines', 'Medicines'], ['messages', 'Messages'], ['settings', 'Settings']];
+const NAV = [['today', 'Today', 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4'], ['patients', 'Patients', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0'], ['vaccines', 'Vaccines<span class="xl"> due</span>', 'M18 2l4 4M20 4l-4 4M11 5l8 8M17 11L9 19H5v-4l8-8M5 19l-3 3'], ['medicines', 'Medicines', 'M10 20a5 5 0 0 1-7-7l9-9a5 5 0 0 1 7 7zM8 8l7 7'], ['messages', 'Messages', 'M4 4h16v12H9l-5 4z'], ['settings', 'Settings', 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4']];
 
 function render() {
   if (away) return; // locked
-  $('#nav').innerHTML = `<div class="brand">${esc(S.settings.clinic || 'Clinic name')}</div>${NAV.map(([k, t]) => `<button data-a="nav" data-v="${k}" class="${view === k ? 'on' : ''}">${t}</button>`).join('')}<div class="sp"></div><div id="syncbar" style="padding:0 10px 6px"></div><button data-a="lock">Lock screen</button>`;
+  $('#nav').innerHTML = `<div class="brand">${esc(S.settings.clinic || 'Clinic name')}</div><div class="pages">${NAV.map(([k, t, i]) => `<button data-a="nav" data-v="${k}" class="${view === k ? 'on' : ''}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${i}"/></svg>${t}</button>`).join('')}</div><div class="sp"></div><div id="syncbar" style="padding:0 10px 6px"></div><button data-a="lock">Lock<span class="xl"> screen</span></button>`;
   $('#view').innerHTML = ({ today: todayView, patients: patientsView, vaccines: vaccinesView, medicines: MED.view, messages: messagesView, settings: settingsView, form: formView, patient: patientView })[view](); banner();
   if (view === 'patient' && tab === 'visit') live();
 }
 async function leave() { if (!dirty) return true; if (await ask('Leave without saving?', 'What you typed on this page has not been saved.', 'Leave', true)) { dirty = false; return true; } return false; }
-async function go(v, id, t) { if (!await leave()) return; view = v; pid = id ?? null; if (v === 'patient') { tab = t || 'visit'; if (tab === 'visit') newVisit(); chart.ref = null; } render(); scrollTo(0, 0); }
+async function go(v, id, t) { if (!await leave()) return; view = v; pid = id ?? null; if (v === 'patient') { tab = t || 'visit'; if (tab === 'visit') newVisit(); chart.ref = null; } render(); scrollTo(0, 0); Phone.mark(); }
 
 /* ---------- today and patients ---------- */
 function todayView() {
@@ -1532,7 +1577,7 @@ function todayView() {
   <div class="card"><h2>Follow-up due or missed (${fu.length})</h2>${fu.length ? `<table>${fu.map(x => line(x.p, x.d === d ? '<span class="tag warn">Due today</span>' : `<span class="tag bad">Missed ${dmy(x.d)}</span>`)).join('')}</table>` : '<p class="mut">No follow-ups are waiting.</p>'}</div></div>`;
 }
 const match = (p, s) => { s = s.trim().toLowerCase(); const n = s.replace(/\D/g, ''); return p.name.toLowerCase().includes(s) || (p.no || '').toLowerCase().includes(s) || (n.length > 3 && ((p.mobile || '').replace(/\D/g, '').includes(n) || (p.mobile2 || '').replace(/\D/g, '').includes(n))) || (p.mother || '').toLowerCase().includes(s) || (p.father || '').toLowerCase().includes(s); };
-function plist(l) { const d = today(); return l.length ? `<div class="scroll"><table><tr><th>Name</th><th>Age</th><th>Parents</th><th>Mobile</th><th>Last visit</th></tr>${l.slice(0, 200).map(p => { const v = visitsOf(p.id)[0]; return `<tr class="go" data-a="open" data-id="${esc(p.id)}" tabindex="0"><td><b>${esc(p.name)}</b> <span class="mut">${esc(p.no)}</span></td><td>${Core.ageText(p.dob, d)}, ${sexText(p.sex)}</td><td>${esc([p.mother, p.father].filter(Boolean).join(', '))}</td><td class="num">${esc(p.mobile)}</td><td>${v ? dmy(v.date) + (v.dx ? ' · ' + esc(v.dx) : '') : '<span class="mut">None</span>'}</td></tr>`; }).join('')}</table></div>${l.length > 200 ? '<p class="mut">Showing the first 200. Type more to narrow the list.</p>' : ''}` : '<p class="mut">No patient matches.</p>'; }
+function plist(l) { const d = today(); return l.length ? `<div class="scroll"><table><tr><th>Name</th><th>Age</th><th class="xl">Parents</th><th>Mobile</th><th>Last visit</th></tr>${l.slice(0, 200).map(p => { const v = visitsOf(p.id)[0]; return `<tr class="go" data-a="open" data-id="${esc(p.id)}" tabindex="0"><td><b>${esc(p.name)}</b> <span class="mut">${esc(p.no)}</span></td><td>${Core.ageText(p.dob, d)}, ${sexText(p.sex)}</td><td class="xl">${esc([p.mother, p.father].filter(Boolean).join(', '))}</td><td class="num">${esc(p.mobile)}</td><td>${v ? dmy(v.date) + (v.dx ? ' · ' + esc(v.dx) : '') : '<span class="mut">None</span>'}</td></tr>`; }).join('')}</table></div>${l.length > 200 ? '<p class="mut">Showing the first 200. Type more to narrow the list.</p>' : ''}` : '<p class="mut">No patient matches.</p>'; }
 const found = () => { const l = [...S.patients.values()].sort((a, b) => a.name.localeCompare(b.name)); return q.trim() ? l.filter(p => match(p, q)) : l; };
 function patientsView() { return `<div class="head"><h1>Patients (${S.patients.size})</h1><div class="row"><input id="q" type="search" placeholder="Find by name, mobile or number" aria-label="Find patient" style="width:290px" value="${esc(q)}"><button class="pri" data-a="new">New patient</button></div></div><div class="card" id="found">${plist(found())}</div>`; }
 
@@ -1804,7 +1849,7 @@ function settingsView() {
   <div class="card"><h2>Backup</h2><p>${bk.dir ? `Automatic backup folder: <b>${esc(bk.dir.name)}</b>. ` : 'Choose a folder once and a copy is saved there after every change. A Google Drive or OneDrive folder on this laptop also protects you if the laptop is lost. '}${bk.at ? `Last backup: ${new Date(bk.at).toLocaleString('en-IN')}.` : 'No backup yet.'}</p><p class="mut sml">Backup files are locked with your password. ${S.kept ? 'This browser protects the records from automatic clean-up, but not from clearing its data by hand.' : 'This browser has not agreed to protect the records from clean-up, so the backup folder matters even more.'}</p><div class="row">${window.showDirectoryPicker ? `<button class="pri" data-a="pickdir">${bk.dir ? 'Change folder' : 'Choose backup folder'}</button>` : ''}<button data-a="dlbackup">Save a backup copy</button><button data-a="restorein">Restore a backup</button></div></div>
   <form class="card" data-f="newcode"><h2>Recovery code</h2><p class="mut sml">The code opens your records if you forget the password. It is not stored anywhere in readable form, so a lost code cannot be shown again. You can make a new one with your password.</p><div class="grid"><label class="f">Your password<input type="password" name="a" required autocomplete="off"></label></div><button style="margin-top:12px">Make a new recovery code</button></form>
   <form class="card" data-f="password"><h2>Change password</h2><p class="mut sml">Use at least 12 characters, such as four words that do not belong together. Your recovery code stays the same.</p><div class="grid">${field('a', 'Current password', '', 'type="password" required autocomplete="current-password"')}${field('b', 'New password', '', 'type="password" required autocomplete="new-password"')}${field('c', 'New password again', '', 'type="password" required autocomplete="new-password"')}</div><button style="margin-top:12px">Change password</button></form>
-  ${Sync.card()}<div class="card"><h2>Removed records</h2>${(l => l.length ? `<p class="mut sml">These are hidden, not erased. Erase one for good only when a parent asks for it.</p><table>${l.map(x => `<tr><td><b>${esc(x.t)}</b>${x.h.of[0] === 'p' ? `<div class="mut sml">${x.all.length - 1} visit${x.all.length === 2 ? '' : 's'}</div>` : ''}</td><td>Removed ${when(x.h.at)}</td><td style="text-align:right"><button class="sm" data-a="putback" data-id="${esc(x.h.id)}">Put back</button> <button class="sm dng" data-a="erase" data-id="${esc(x.h.id)}">Erase for good</button></td></tr>`).join('')}</table>` : '<p class="mut">Nothing has been removed.</p>')(removedList())}</div>
+  ${Phone.tip()}${Sync.card()}<div class="card"><h2>Removed records</h2>${(l => l.length ? `<p class="mut sml">These are hidden, not erased. Erase one for good only when a parent asks for it.</p><table>${l.map(x => `<tr><td><b>${esc(x.t)}</b>${x.h.of[0] === 'p' ? `<div class="mut sml">${x.all.length - 1} visit${x.all.length === 2 ? '' : 's'}</div>` : ''}</td><td>Removed ${when(x.h.at)}</td><td style="text-align:right"><button class="sm" data-a="putback" data-id="${esc(x.h.id)}">Put back</button> <button class="sm dng" data-a="erase" data-id="${esc(x.h.id)}">Erase for good</button></td></tr>`).join('')}</table>` : '<p class="mut">Nothing has been removed.</p>')(removedList())}</div>
   <div class="card"><h2>Sample children</h2>${nS ? `<p>${nS} invented children are in your list.</p><button data-a="nosamples">Remove sample children</button>` : '<button data-a="samples">Add sample children</button>'}</div>
   <div class="card"><h2>Where the numbers come from</h2><p class="sml">Under 5 years: WHO Child Growth Standards 2006 (WHO LMS tables). 5 to 18 years: IAP 2015 charts (Khadilkar and others, Indian Pediatr 2015;52:47-55). IAP publishes centile lines and no LMS values, so Z scores between the 3rd and top lines are read from those lines, and beyond them they are estimated. WHO 2007 is shown for comparison. Vaccines: IAP ACVIP 2025 (Indian Pediatr 2026;63:311-324). Parental target: (father + mother, plus or minus 13) ÷ 2, range 6 cm either side. Alerts are prompts for you, not diagnoses.</p><p class="sml">This software contacts the internet only to send WhatsApp messages through Meta, and only after you connect it on the Messages page.${Sync.web ? ' It also sends locked records to the clinic server when sharing is on.' : ''}</p></div>`;
 }
@@ -1849,7 +1894,7 @@ const acts = {
   tpl: e => { msg.text = S.settings.templates[+e.v].text; const n = S.settings.templates[+e.v].name; msg.aud = /^Vaccine/.test(n) ? 'vax' : n === 'Follow-up' ? 'fu' : 'all'; render(); },
   wa: e => { const o = audience().out.find(x => x.p.id === e.id); if (!o) return; open(`https://wa.me/${o.ph}?text=${encodeURIComponent(o.text)}`, '_blank', 'noopener'); msg.sent.add(o.ph + o.text); $('#aud').innerHTML = audHtml(); },
   async csv() { const { head, rows } = providerList(); if (!rows.length) return toast('Sample children are left out, so there is nobody to export.', true); const c = s => { s = String(s ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; }; download(`whatsapp-list-${today()}.csv`, '\ufeff' + [head, ...rows].map(r => r.map(c).join(',')).join('\r\n'), 'text/csv'); const l = [{ at: new Date().toLocaleString('en-IN'), aud: AUD[msg.aud], n: rows.length }, ...S.log].slice(0, 200); if (await save([['log', l]])) S.log = l; render(); toast('List saved to Downloads. Delete it after you upload it: it is not encrypted.'); },
-  ...WA.acts, ...Rx.acts, ...Sync.acts, ...MED.acts,
+  ...WA.acts, ...Rx.acts, ...Phone.acts, ...Sync.acts, ...MED.acts,
   async samples() { const { P, V: vs } = samples(today()); if (await save([...P.map(p => ['p:' + p.id, p]), ...vs.map(v => ['v:' + v.id, v])])) { P.forEach(p => S.patients.set(p.id, p)); vs.forEach(v => S.visits.set(v.id, v)); go('patients'); } },
   async nosamples() { const P = [...S.patients.values()].filter(p => p.sample), vs = P.flatMap(p => visitsOf(p.id)); if (await ask('Remove sample children?', 'Only the invented children and their visits are removed.', 'Remove') && await save([...P.map(p => ['p:' + p.id, null]), ...vs.map(v => ['v:' + v.id, null])])) { P.forEach(p => S.patients.delete(p.id)); vs.forEach(v => S.visits.delete(v.id)); render(); } },
   testprint: () => printRx({ id: 'x', no: 'TEST', name: 'Test print', sex: 'M', dob: Core.addMonths(today(), -40), vax: Object.fromEntries(Core.VAX.map(v => [v.id, { s: 'given' }])) }, { date: today(), w: 14, h: 97, pos: 'S', cc: 'Test complaint', dx: 'Test page, not a prescription', advice: 'Check that the letterhead and margins look right.', rx: [] }),
